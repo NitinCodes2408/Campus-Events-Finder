@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Campus Event Finder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+    <div class="bg-grid"></div>
+    <div class="bg-noise"></div>
+  </div>
+
+  <div class="page">
+    <nav class="masthead" aria-label="Brand">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="38" height="38" fill="none">
+            <rect x="2" y="2" width="24" height="24" rx="8" fill="url(#cef-grad)" fill-opacity="0.22" stroke="url(#cef-grad)" stroke-width="1.5"/>
+            <path d="M9.5 14.5C9.5 11.46 11.96 9 15 9C16.85 9 18.49 9.91 19.5 11.31" stroke="#f8fafc" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="15" cy="14.5" r="2.2" fill="url(#cef-grad)"/>
+            <path d="M19.5 14.5C19.5 17.54 17.04 20 14 20C12.45 20 11.05 19.36 10.05 18.33" stroke="#fdba74" stroke-width="1.8" stroke-linecap="round"/>
+            <defs>
+              <linearGradient id="cef-grad" x1="2" y1="2" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#34d399"/>
+                <stop offset="0.52" stop-color="#fbbf24"/>
+                <stop offset="1" stop-color="#f97316"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <span class="brand-name">Campus Event Finder</span>
+      </div>
+
+      <div class="masthead-actions">
+        <div id="live-status" class="live-status" aria-live="polite">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span id="live-status-text">6 Events · 4 Open</span>
+        </div>
+        <button id="my-passes-btn" class="header-action" type="button" hidden>My Passes</button>
+        <button id="auth-btn" class="header-action header-action-primary" type="button">Login</button>
+      </div>
+    </nav>
+
+    <header class="hero">
+      <div class="hero-copy">
+        <div class="hero-badge">
+          <span class="badge-dot" aria-hidden="true"></span>
+          <span>YOUR CAMPUS. YOUR COMMUNITY.</span>
+        </div>
+
+        <h1>
+          Discover What's Happening
+          <span class="editorial-accent">on Campus.</span>
+        </h1>
+
+        <p class="subtitle">
+          Explore hands-on coding workshops, creative design jams, and student club meetups — find your next pass and reserve your seat in seconds.
+        </p>
+
+        <dl class="hero-metrics" aria-label="Schedule summary">
+          <div class="metric-item">
+            <dt>Upcoming</dt>
+            <dd id="metric-total">6 events</dd>
+          </div>
+          <div class="metric-divider" aria-hidden="true"></div>
+          <div class="metric-item">
+            <dt>Categories</dt>
+            <dd id="metric-categories">3 tracks</dd>
+          </div>
+          <div class="metric-divider" aria-hidden="true"></div>
+          <div class="metric-item">
+            <dt>Schedule</dt>
+            <dd id="metric-window">Jan 12 – 22</dd>
+          </div>
+        </dl>
+      </div>
+
+      <!-- Purely decorative geometric pass stack (no invented event data) -->
+      <div class="hero-visual" aria-hidden="true">
+        <div class="pass-stack">
+          <div class="deco-pass deco-pass-clubs">
+            <div class="deco-pass-top">
+              <span class="deco-chip deco-chip-clubs">Clubs</span>
+              <span class="deco-rings"></span>
+            </div>
+            <div class="deco-lines">
+              <span class="deco-line deco-line-lg"></span>
+              <span class="deco-line deco-line-sm"></span>
+            </div>
+            <div class="deco-seam"></div>
+            <div class="deco-pass-bottom">
+              <span class="deco-barcode"></span>
+            </div>
+          </div>
+
+          <div class="deco-pass deco-pass-design">
+            <div class="deco-pass-top">
+              <span class="deco-chip deco-chip-design">Design</span>
+              <span class="deco-bezier"></span>
+            </div>
+            <div class="deco-lines">
+              <span class="deco-line deco-line-lg"></span>
+              <span class="deco-line deco-line-md"></span>
+            </div>
+            <div class="deco-seam"></div>
+            <div class="deco-pass-bottom">
+              <span class="deco-barcode"></span>
+            </div>
+          </div>
+
+          <div class="deco-pass deco-pass-coding">
+            <div class="deco-foil"></div>
+            <div class="deco-pass-top">
+              <span class="deco-chip deco-chip-coding">Coding</span>
+              <span class="deco-glyph">&lt;/&gt;</span>
+            </div>
+            <div class="deco-center-art">
+              <svg viewBox="0 0 180 54" width="180" height="54" fill="none">
+                <path d="M8 42C36 42 42 12 72 12C102 12 108 38 138 38C154 38 164 22 172 16" stroke="url(#wave-grad)" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="72" cy="12" r="4" fill="#34d399"/>
+                <circle cx="138" cy="38" r="4" fill="#fb923c"/>
+                <circle cx="72" cy="12" r="9" stroke="#34d399" stroke-opacity="0.38" stroke-width="1"/>
+                <circle cx="138" cy="38" r="9" stroke="#fb923c" stroke-opacity="0.38" stroke-width="1"/>
+                <defs>
+                  <linearGradient id="wave-grad" x1="8" y1="27" x2="172" y2="27" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#2dd4bf"/>
+                    <stop offset="0.52" stop-color="#fbbf24"/>
+                    <stop offset="1" stop-color="#f97316"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
+            <div class="deco-seam"></div>
+            <div class="deco-pass-bottom">
+              <span class="deco-label">CAMPUS PASS</span>
+              <span class="deco-barcode"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="controls" aria-label="Search and filter events">
+        <div class="search-field">
+          <label for="search-input" class="visually-hidden">Search events</label>
+          <div class="search-input-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+            </svg>
+            <input
+              type="search"
+              id="search-input"
+              placeholder="Search events by title..."
+              autocomplete="off"
+            >
+            <kbd class="search-kbd" aria-hidden="true">/</kbd>
+          </div>
+        </div>
+
+        <div class="filter-group" role="group" aria-label="Filter events by category">
+          <span class="filter-indicator" aria-hidden="true"></span>
+          <button type="button" class="filter-btn is-active" data-category="All" aria-pressed="true">All</button>
+          <button type="button" class="filter-btn" data-category="Coding" aria-pressed="false">Coding</button>
+          <button type="button" class="filter-btn" data-category="Design" aria-pressed="false">Design</button>
+          <button type="button" class="filter-btn" data-category="Clubs" aria-pressed="false">Clubs</button>
+        </div>
+      </section>
+
+      <section class="events-section" aria-label="Event list">
+        <div class="section-header">
+          <h2 class="section-title">Upcoming Schedule</h2>
+          <p id="results-count" class="results-count" aria-live="polite">Showing 6 of 6 events</p>
+        </div>
+
+        <div id="event-list" class="event-grid"></div>
+
+        <div id="empty-state" class="empty-state" role="status" aria-live="polite" hidden>
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+              <line x1="8.5" y1="11" x2="13.5" y2="11"></line>
+            </svg>
+          </div>
+          <h2>No matching events</h2>
+          <p>No events match your current search and category filter. Try a different title or select another category.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span class="footer-brand">Campus Event Finder</span>
+      <span class="footer-sep" aria-hidden="true">·</span>
+      <span class="footer-note">Student workshops, design jams &amp; club meetups</span>
+    </footer>
+  </div>
+
+  <div id="login-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="login-title" hidden>
+    <div class="modal-backdrop" data-close-login></div>
+    <div class="modal-card login-card">
+      <button class="modal-close" type="button" data-close-login aria-label="Close login">×</button>
+      <span class="modal-eyebrow">Campus account</span>
+      <h2 id="login-title">Sign in to Campus</h2>
+      <p class="modal-subtitle">Login or create a local demo account to book events, view passes, and track your booking history.</p>
+      <form id="login-form" class="login-form" novalidate>
+        <label>
+          <span>Full name</span>
+          <input id="login-name" type="text" autocomplete="name" placeholder="Your full name" required>
+        </label>
+        <label>
+          <span>Campus email</span>
+          <input id="login-email" type="email" autocomplete="email" placeholder="you@campus.edu" required>
+        </label>
+        <label>
+          <span>Password</span>
+          <input id="login-password" type="password" autocomplete="current-password" minlength="4" placeholder="At least 4 characters" required>
+        </label>
+        <p id="login-error" class="form-error" role="alert" hidden></p>
+        <button class="login-submit" type="submit">Continue</button>
+        <p class="login-note">Demo accounts are stored locally in your browser. No backend required.</p>
+      </form>
+    </div>
+  </div>
+
+  <div id="passes-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="passes-title" hidden>
+    <div class="modal-backdrop" data-close-passes></div>
+    <div class="modal-card passes-card">
+      <button class="modal-close" type="button" data-close-passes aria-label="Close passes">×</button>
+      <div class="passes-heading">
+        <div>
+          <span class="modal-eyebrow">Booking wallet</span>
+          <h2 id="passes-title">My Event Passes</h2>
+          <p id="passes-user-meta" class="passes-user-meta"></p>
+        </div>
+        <button id="logout-btn" class="text-action" type="button">Logout</button>
+      </div>
+
+      <div class="wallet-tabs" role="tablist" aria-label="Wallet sections">
+        <button type="button" class="wallet-tab is-active" data-wallet-tab="passes" role="tab" aria-selected="true">Active Passes</button>
+        <button type="button" class="wallet-tab" data-wallet-tab="history" role="tab" aria-selected="false">Booking History</button>
+      </div>
+
+      <div id="passes-list" class="passes-list"></div>
+    </div>
+  </div>
+
+  <script src="events.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
