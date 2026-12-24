@@ -1,9 +1,9 @@
-// Local demo accounts, passes, and booking history stored safely in the browser.
+// Local demo accounts, student profiles, passes, and booking history stored safely in the browser.
 const storage = {
-  accounts: "cef_accounts_v1",
-  session: "cef_session_v1",
-  bookings: "cef_bookings_v1",
-  history: "cef_history_v1"
+  accounts: "cef_accounts_v2",
+  session: "cef_session_v2",
+  bookings: "cef_bookings_v2",
+  history: "cef_history_v2"
 };
 
 function readJson(key, fallback) {
@@ -34,8 +34,30 @@ const currentAccounts = Array.isArray(rawAccounts) ? rawAccounts : [];
 const bookings = readJson(storage.bookings, {});
 const history = readJson(storage.history, {});
 const savedSession = readJson(storage.session, null);
-const accountSession = savedSession && currentAccounts.some((account) => account.email === savedSession.email)
-  ? savedSession
+const matchedAccount = savedSession
+  ? currentAccounts.find(
+      (account) =>
+        account &&
+        account.email === savedSession.email &&
+        typeof account.password === "string" &&
+        account.password.length >= 4
+    )
+  : null;
+if (savedSession && !matchedAccount && typeof localStorage !== "undefined") {
+  try {
+    localStorage.removeItem(storage.session);
+  } catch (_) {
+    // Ignore storage errors safely.
+  }
+}
+const accountSession = matchedAccount
+  ? {
+      name: matchedAccount.name,
+      email: matchedAccount.email,
+      studentId: matchedAccount.studentId || "",
+      department: matchedAccount.department || "",
+      createdAt: matchedAccount.createdAt || ""
+    }
   : null;
 
 function countAllBookingsForEvent(eventId) {
@@ -50,8 +72,8 @@ const state = {
   selectedCategory: "All",
   lastToggledId: null,
   currentUser: accountSession,
-  pendingEventId: null,
-  walletTab: "passes",
+  authMode: "login",
+  walletTab: "profile",
   focusedPassEventId: null,
   events: events.map((event) => {
     const bookedByCurrentUser = Boolean(
@@ -65,6 +87,21 @@ const state = {
     };
   })
 };
+
+const authScreenEl = document.getElementById("auth-screen");
+const appPageEl = document.getElementById("app-page");
+const authTabButtons = document.querySelectorAll(".auth-tab");
+const authHeadingEl = document.getElementById("auth-heading");
+const authSubheadingEl = document.getElementById("auth-subheading");
+const signupFieldsEl = document.getElementById("signup-fields");
+const authFormEl = document.getElementById("auth-form");
+const authNameEl = document.getElementById("auth-name");
+const authStudentIdEl = document.getElementById("auth-student-id");
+const authDeptEl = document.getElementById("auth-dept");
+const authEmailEl = document.getElementById("auth-email");
+const authPasswordEl = document.getElementById("auth-password");
+const authErrorEl = document.getElementById("auth-error");
+const authSubmitBtnEl = document.getElementById("auth-submit-btn");
 
 const eventListEl = document.getElementById("event-list");
 const emptyStateEl = document.getElementById("empty-state");
@@ -83,13 +120,8 @@ const metricCategoriesEl = document.getElementById("metric-categories");
 const metricWindowEl = document.getElementById("metric-window");
 const authBtnEl = document.getElementById("auth-btn");
 const myPassesBtnEl = document.getElementById("my-passes-btn");
-const loginModalEl = document.getElementById("login-modal");
 const passesModalEl = document.getElementById("passes-modal");
-const loginFormEl = document.getElementById("login-form");
-const loginNameEl = document.getElementById("login-name");
-const loginEmailEl = document.getElementById("login-email");
-const loginPasswordEl = document.getElementById("login-password");
-const loginErrorEl = document.getElementById("login-error");
+const passesTitleEl = document.getElementById("passes-title");
 const passesListEl = document.getElementById("passes-list");
 const passesUserMetaEl = document.getElementById("passes-user-meta");
 const logoutBtnEl = document.getElementById("logout-btn");
@@ -113,6 +145,7 @@ function formatEventDate(dateString) {
 }
 
 function formatTimestamp(isoString) {
+  if (!isoString) return "";
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) {
     return "";
@@ -126,14 +159,18 @@ function formatTimestamp(isoString) {
   });
 }
 
-const EVENT_IMAGES = {
-  1: { src: "images/event-git.jpg?v=3", alt: "College students coding together on laptops around a workshop table" },
-  2: { src: "images/event-figma.jpg?v=3", alt: "Students sketching app wireframes and organizing sticky notes together" },
-  3: { src: "images/event-rest.jpg?v=3", alt: "Two students pair-programming together in front of a code monitor" },
-  4: { src: "images/event-photo.jpg?v=3", alt: "Group of college friends outdoors together with a camera during sunset" },
-  5: { src: "images/event-css.jpg?v=3", alt: "Smiling college students collaborating around a laptop in the campus library" },
-  6: { src: "images/event-oss.jpg?v=3", alt: "Developers and students coding together at a hackathon hall" }
-};
+function formatShortDate(isoString) {
+  if (!isoString) return "Today";
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) {
+    return "Today";
+  }
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric"
+  });
+}
 
 function getDateStampParts(dateString) {
   const localDate = parseLocalDate(dateString);
@@ -143,11 +180,25 @@ function getDateStampParts(dateString) {
   };
 }
 
-function getCategoryMotif(category) {
-  if (category === "Coding") return "</>";
-  if (category === "Design") return "Aa";
-  return "◎";
+function getInitials(name) {
+  const parts = String(name || "Student").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "ST";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
+
+function getFirstName(fullName) {
+  return String(fullName || "").trim().split(/\s+/)[0] || "Student";
+}
+
+const EVENT_IMAGES = {
+  1: { src: "images/event-git.jpg?v=3", alt: "College students coding together on laptops around a workshop table" },
+  2: { src: "images/event-figma.jpg?v=3", alt: "Students sketching app wireframes and organizing sticky notes together" },
+  3: { src: "images/event-rest.jpg?v=3", alt: "Two students pair-programming together in front of a code monitor" },
+  4: { src: "images/event-photo.jpg?v=3", alt: "Group of college friends outdoors together with a camera during sunset" },
+  5: { src: "images/event-css.jpg?v=3", alt: "Smiling college students collaborating around a laptop in the campus library" },
+  6: { src: "images/event-oss.jpg?v=3", alt: "Developers and students coding together at a hackathon hall" }
+};
 
 function getFilteredEvents() {
   const normalizedQuery = state.searchQuery.trim().toLowerCase();
@@ -222,20 +273,66 @@ function syncEventStateFromUser() {
   }));
 }
 
-function getFirstName(fullName) {
-  return String(fullName || "").trim().split(/\s+/)[0] || "Student";
+function showAuthError(message) {
+  if (!authErrorEl) return;
+  authErrorEl.textContent = message;
+  authErrorEl.className = "form-error";
+  authErrorEl.hidden = !message;
+}
+
+function showAuthSuccess(message) {
+  if (!authErrorEl) return;
+  authErrorEl.textContent = message;
+  authErrorEl.className = "form-success";
+  authErrorEl.hidden = !message;
+}
+
+function setAuthMode(mode) {
+  state.authMode = mode === "signup" ? "signup" : "login";
+  const isSignup = state.authMode === "signup";
+
+  authTabButtons.forEach((btn) => {
+    const active = btn.dataset.authMode === state.authMode;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-selected", String(active));
+  });
+
+  if (signupFieldsEl) signupFieldsEl.hidden = !isSignup;
+  if (authHeadingEl) authHeadingEl.textContent = isSignup ? "Create your account" : "Welcome back";
+  if (authSubheadingEl) {
+    authSubheadingEl.textContent = isSignup
+      ? "Set up your student profile to book events, view passes, and save history."
+      : "Login with your campus email and password.";
+  }
+  if (authSubmitBtnEl) {
+    authSubmitBtnEl.textContent = isSignup ? "Create Account" : "Login";
+    authSubmitBtnEl.disabled = false;
+  }
+  if (authPasswordEl) authPasswordEl.setAttribute("autocomplete", isSignup ? "new-password" : "current-password");
+  showAuthError("");
+}
+
+function updateViewGate() {
+  const signedIn = Boolean(state.currentUser);
+  if (authScreenEl) authScreenEl.hidden = signedIn;
+  if (appPageEl) appPageEl.hidden = !signedIn;
+  if (signedIn) {
+    setTimeout(updateFilterIndicator, 30);
+  }
 }
 
 function updateAuthUI() {
+  updateViewGate();
+
   if (!authBtnEl || !myPassesBtnEl) {
     return;
   }
 
   if (state.currentUser) {
     const count = getUserBookings().length;
-    authBtnEl.textContent = getFirstName(state.currentUser.name);
+    authBtnEl.textContent = `${getInitials(state.currentUser.name)} · ${getFirstName(state.currentUser.name)}`;
     authBtnEl.classList.remove("header-action-primary");
-    authBtnEl.setAttribute("aria-label", `Signed in as ${state.currentUser.name}. Open wallet.`);
+    authBtnEl.setAttribute("aria-label", `Open profile for ${state.currentUser.name}`);
     myPassesBtnEl.hidden = false;
     myPassesBtnEl.textContent = count > 0 ? `My Passes (${count})` : "My Passes";
     if (passesUserMetaEl) {
@@ -244,7 +341,6 @@ function updateAuthUI() {
   } else {
     authBtnEl.textContent = "Login";
     authBtnEl.classList.add("header-action-primary");
-    authBtnEl.setAttribute("aria-label", "Login or create a campus demo account");
     myPassesBtnEl.hidden = true;
     if (passesUserMetaEl) {
       passesUserMetaEl.textContent = "";
@@ -263,43 +359,31 @@ function openModal(modal) {
 function closeModal(modal) {
   if (!modal) return;
   modal.hidden = true;
-  if (
-    document.body &&
-    document.body.classList &&
-    (!loginModalEl || loginModalEl.hidden) &&
-    (!passesModalEl || passesModalEl.hidden)
-  ) {
+  if (document.body && document.body.classList) {
     document.body.classList.remove("modal-open");
   }
 }
 
-function showLoginError(message) {
-  if (!loginErrorEl) return;
-  loginErrorEl.textContent = message;
-  loginErrorEl.hidden = !message;
-}
-
-function openLogin() {
-  showLoginError("");
-  openModal(loginModalEl);
-  if (loginNameEl && typeof loginNameEl.focus === "function") {
-    setTimeout(() => loginNameEl.focus(), 40);
-  }
-}
-
 function setWalletTab(tab) {
-  state.walletTab = tab === "history" ? "history" : "passes";
+  state.walletTab = ["profile", "passes", "history"].includes(tab) ? tab : "profile";
   walletTabButtons.forEach((btn) => {
     const isActive = btn.dataset.walletTab === state.walletTab;
     btn.classList.toggle("is-active", isActive);
     btn.setAttribute("aria-selected", String(isActive));
   });
+  if (passesTitleEl) {
+    const titles = {
+      profile: "My Profile",
+      passes: "My Event Passes",
+      history: "Booking History"
+    };
+    passesTitleEl.textContent = titles[state.walletTab];
+  }
   renderPasses();
 }
 
-function openPasses(tab = "passes", focusedEventId = null) {
+function openPasses(tab = "profile", focusedEventId = null) {
   if (!state.currentUser) {
-    openLogin();
     return;
   }
   state.focusedPassEventId = focusedEventId;
@@ -334,6 +418,179 @@ function recordHistory(eventId, action) {
     at: new Date().toISOString()
   });
   writeJson(storage.history, history);
+}
+
+function createProfileSection() {
+  const user = state.currentUser;
+  const userBookings = getUserBookings();
+  const userHistory = getUserHistory();
+  const bookedTotal = userHistory.filter((item) => item.action === "booked").length;
+  const cancelledTotal = userHistory.filter((item) => item.action === "cancelled").length;
+
+  const section = document.createElement("section");
+  section.className = "profile-panel";
+
+  // Summary card
+  const heroCard = document.createElement("div");
+  heroCard.className = "profile-hero";
+
+  const avatar = document.createElement("div");
+  avatar.className = "profile-avatar";
+  avatar.textContent = getInitials(user.name);
+
+  const identity = document.createElement("div");
+  identity.className = "profile-identity";
+
+  const nameEl = document.createElement("h3");
+  nameEl.textContent = user.name;
+
+  const emailEl = document.createElement("p");
+  emailEl.textContent = user.email;
+
+  const metaLine = document.createElement("div");
+  metaLine.className = "profile-tags";
+
+  if (user.studentId) {
+    const idTag = document.createElement("span");
+    idTag.className = "profile-tag";
+    idTag.textContent = `ID: ${user.studentId}`;
+    metaLine.appendChild(idTag);
+  }
+  if (user.department) {
+    const deptTag = document.createElement("span");
+    deptTag.className = "profile-tag";
+    deptTag.textContent = user.department;
+    metaLine.appendChild(deptTag);
+  }
+  const joinedTag = document.createElement("span");
+  joinedTag.className = "profile-tag";
+  joinedTag.textContent = `Member since ${formatShortDate(user.createdAt)}`;
+  metaLine.appendChild(joinedTag);
+
+  identity.append(nameEl, emailEl, metaLine);
+  heroCard.append(avatar, identity);
+
+  // Stats grid
+  const stats = document.createElement("div");
+  stats.className = "profile-stats";
+
+  const statItems = [
+    { label: "Active Passes", value: userBookings.length },
+    { label: "Total Booked", value: bookedTotal },
+    { label: "Cancelled", value: cancelledTotal }
+  ];
+  statItems.forEach((item) => {
+    const box = document.createElement("div");
+    box.className = "profile-stat-box";
+    const val = document.createElement("strong");
+    val.textContent = String(item.value);
+    const lbl = document.createElement("span");
+    lbl.textContent = item.label;
+    box.append(val, lbl);
+    stats.appendChild(box);
+  });
+
+  // Quick links to Passes & History
+  const quickRow = document.createElement("div");
+  quickRow.className = "profile-quick-actions";
+
+  const goPassesBtn = document.createElement("button");
+  goPassesBtn.type = "button";
+  goPassesBtn.className = "profile-link-btn profile-link-btn-primary";
+  goPassesBtn.textContent = `View My Passes (${userBookings.length})`;
+  goPassesBtn.addEventListener("click", () => setWalletTab("passes"));
+
+  const goHistoryBtn = document.createElement("button");
+  goHistoryBtn.type = "button";
+  goHistoryBtn.className = "profile-link-btn";
+  goHistoryBtn.textContent = `View History (${userHistory.length})`;
+  goHistoryBtn.addEventListener("click", () => setWalletTab("history"));
+
+  quickRow.append(goPassesBtn, goHistoryBtn);
+
+  // Editable Profile details form
+  const form = document.createElement("form");
+  form.className = "profile-edit-form";
+
+  const formTitle = document.createElement("h4");
+  formTitle.textContent = "Edit profile details";
+
+  const nameLabel = document.createElement("label");
+  const nameSpan = document.createElement("span");
+  nameSpan.textContent = "Full name";
+  const nameInput = document.createElement("input");
+  nameInput.type = "text";
+  nameInput.value = user.name;
+  nameInput.required = true;
+  nameLabel.append(nameSpan, nameInput);
+
+  const row2 = document.createElement("div");
+  row2.className = "form-row-2";
+
+  const idLabel = document.createElement("label");
+  const idSpan = document.createElement("span");
+  idSpan.textContent = "Student / Roll ID";
+  const idInput = document.createElement("input");
+  idInput.type = "text";
+  idInput.value = user.studentId || "";
+  idInput.placeholder = "e.g. CS2027-042";
+  idLabel.append(idSpan, idInput);
+
+  const deptLabel = document.createElement("label");
+  const deptSpan = document.createElement("span");
+  deptSpan.textContent = "Department / Year";
+  const deptInput = document.createElement("input");
+  deptInput.type = "text";
+  deptInput.value = user.department || "";
+  deptInput.placeholder = "e.g. CSE · 3rd Yr";
+  deptLabel.append(deptSpan, deptInput);
+
+  row2.append(idLabel, deptLabel);
+
+  const feedback = document.createElement("p");
+  feedback.className = "profile-save-msg";
+  feedback.hidden = true;
+
+  const saveBtn = document.createElement("button");
+  saveBtn.type = "submit";
+  saveBtn.className = "profile-save-btn";
+  saveBtn.textContent = "Save Profile";
+
+  form.append(formTitle, nameLabel, row2, feedback, saveBtn);
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const newName = nameInput.value.trim();
+    if (!newName) {
+      feedback.textContent = "Name cannot be empty.";
+      feedback.className = "profile-save-msg is-error";
+      feedback.hidden = false;
+      return;
+    }
+
+    const updatedStudentId = idInput.value.trim();
+    const updatedDept = deptInput.value.trim();
+    const account = currentAccounts.find((item) => item.email === user.email);
+    if (account) {
+      account.name = newName;
+      account.studentId = updatedStudentId;
+      account.department = updatedDept;
+      writeJson(storage.accounts, currentAccounts);
+    }
+
+    state.currentUser = {
+      ...user,
+      name: newName,
+      studentId: updatedStudentId,
+      department: updatedDept
+    };
+    writeJson(storage.session, state.currentUser);
+    updateAuthUI();
+    renderPasses();
+  });
+
+  section.append(heroCard, stats, quickRow, form);
+  return section;
 }
 
 function createDigitalPassElement(event) {
@@ -378,7 +635,7 @@ function createDigitalPassElement(event) {
   const holderLabel = document.createElement("span");
   holderLabel.textContent = "Attendee";
   const holderValue = document.createElement("strong");
-  holderValue.textContent = state.currentUser ? state.currentUser.name : "Guest";
+  holderValue.textContent = state.currentUser ? state.currentUser.name : "Student";
   holderWrap.append(holderLabel, holderValue);
 
   const idWrap = document.createElement("div");
@@ -392,9 +649,22 @@ function createDigitalPassElement(event) {
 
   metaGrid.append(holderWrap, idWrap);
 
+  if (state.currentUser && state.currentUser.studentId) {
+    const rollWrap = document.createElement("div");
+    rollWrap.className = "digital-pass-field";
+    const rollLabel = document.createElement("span");
+    rollLabel.textContent = "Student ID";
+    const rollValue = document.createElement("strong");
+    rollValue.textContent = state.currentUser.studentId;
+    rollWrap.append(rollLabel, rollValue);
+    metaGrid.appendChild(rollWrap);
+  }
+
   if (bookedAt) {
     const bookedWrap = document.createElement("div");
-    bookedWrap.className = "digital-pass-field digital-pass-field-wide";
+    bookedWrap.className = state.currentUser && state.currentUser.studentId
+      ? "digital-pass-field"
+      : "digital-pass-field digital-pass-field-wide";
     const bookedLabel = document.createElement("span");
     bookedLabel.textContent = "Booked on";
     const bookedValue = document.createElement("strong");
@@ -455,11 +725,16 @@ function createDigitalPassElement(event) {
 }
 
 function renderPasses() {
-  if (!passesListEl) return;
+  if (!passesListEl || !state.currentUser) return;
 
   const userBookings = getUserBookings();
   const userHistory = getUserHistory();
   passesListEl.innerHTML = "";
+
+  if (state.walletTab === "profile") {
+    passesListEl.appendChild(createProfileSection());
+    return;
+  }
 
   if (state.walletTab === "passes") {
     if (userBookings.length === 0) {
@@ -552,13 +827,7 @@ function renderPasses() {
 
 function toggleRsvp(eventId) {
   const targetEvent = state.events.find((event) => event.id === eventId);
-  if (!targetEvent) return;
-
-  if (!state.currentUser) {
-    state.pendingEventId = eventId;
-    openLogin();
-    return;
-  }
+  if (!targetEvent || !state.currentUser) return;
 
   const email = state.currentUser.email;
   if (!Array.isArray(bookings[email])) {
@@ -620,7 +889,6 @@ function createEventCard(event, index) {
     card.classList.add("just-toggled");
   }
 
-  // Editorial poster visual header with event-specific cover artwork
   const poster = document.createElement("div");
   poster.className = `card-poster card-poster-${event.category.toLowerCase()}`;
 
@@ -657,10 +925,8 @@ function createEventCard(event, index) {
   stampDay.textContent = stampParts.day;
 
   dateStamp.append(stampMonth, stampDay);
-
   poster.append(categoryBadge, dateStamp);
 
-  // Card body
   const cardBody = document.createElement("div");
   cardBody.className = "card-body";
 
@@ -697,12 +963,10 @@ function createEventCard(event, index) {
 
   cardBody.append(cardHeader, title, dateEl);
 
-  // Ticket perforation seam
   const divider = document.createElement("div");
   divider.className = "ticket-divider";
   divider.setAttribute("aria-hidden", "true");
 
-  // Card footer action
   const cardFooter = document.createElement("div");
   cardFooter.className = event.isRsvped ? "card-footer has-pass" : "card-footer";
 
@@ -721,7 +985,6 @@ function createEventCard(event, index) {
   rsvpBtn.className = event.isRsvped ? "rsvp-btn is-cancel" : "rsvp-btn";
   rsvpBtn.textContent = event.isRsvped ? "Cancel RSVP" : "RSVP";
 
-  // Disable only new RSVPs on Full events; already-RSVP'd users can still cancel.
   if (isFull && !event.isRsvped) {
     rsvpBtn.disabled = true;
     rsvpBtn.setAttribute("aria-label", `${event.title} is full. RSVP unavailable.`);
@@ -793,62 +1056,101 @@ function updateActiveFilterButton() {
   updateFilterIndicator();
 }
 
-function handleLoginSubmit(event) {
+function handleAuthSubmit(event) {
   event.preventDefault();
-  const name = loginNameEl.value.trim();
-  const email = loginEmailEl.value.trim().toLowerCase();
-  const password = loginPasswordEl.value;
+  const isSignup = state.authMode === "signup";
+  const email = authEmailEl.value.trim().toLowerCase();
+  const password = authPasswordEl.value;
 
-  if (!name || !email || !email.includes("@")) {
-    showLoginError("Please enter your full name and a valid campus email.");
+  if (!email || !email.includes("@")) {
+    showAuthError("Please enter a valid campus email address.");
     return;
   }
   if (!password || password.length < 4) {
-    showLoginError("Password must be at least 4 characters.");
+    showAuthError("Password must be at least 4 characters.");
     return;
   }
 
-  const existing = currentAccounts.find((account) => account.email === email);
-  if (existing) {
-    if (existing.password !== password) {
-      showLoginError("Incorrect password for this account.");
+  if (isSignup) {
+    const name = authNameEl.value.trim();
+    const studentId = authStudentIdEl ? authStudentIdEl.value.trim() : "";
+    const department = authDeptEl ? authDeptEl.value.trim() : "";
+
+    if (!name) {
+      showAuthError("Please enter your full name to create your profile.");
       return;
     }
-    existing.name = name;
+    if (currentAccounts.some((account) => account.email === email)) {
+      showAuthError("An account with this email already exists. Switch to Login.");
+      return;
+    }
+
+    const newAccount = {
+      name,
+      email,
+      password,
+      studentId,
+      department,
+      createdAt: new Date().toISOString()
+    };
+    currentAccounts.push(newAccount);
+    writeJson(storage.accounts, currentAccounts);
+
+    // Do not auto-login after signup; require explicit login with the new account.
+    if (authFormEl && typeof authFormEl.reset === "function") {
+      authFormEl.reset();
+    }
+    setAuthMode("login");
+    authEmailEl.value = email;
+    showAuthSuccess("Account created successfully! Please login with your email and password.");
+    if (authPasswordEl && typeof authPasswordEl.focus === "function") {
+      authPasswordEl.focus();
+    }
+    return;
   } else {
-    currentAccounts.push({ name, email, password });
+    if (currentAccounts.length === 0) {
+      showAuthError("No account exists yet. Please create an account first to login.");
+      return;
+    }
+    const existing = currentAccounts.find((account) => account.email === email);
+    if (!existing) {
+      showAuthError("No account found for this email. Please create an account first.");
+      return;
+    }
+    if (existing.password !== password) {
+      showAuthError("Incorrect password. Please try again.");
+      return;
+    }
+    state.currentUser = {
+      name: existing.name,
+      email: existing.email,
+      studentId: existing.studentId || "",
+      department: existing.department || "",
+      createdAt: existing.createdAt || ""
+    };
   }
 
-  writeJson(storage.accounts, currentAccounts);
-  state.currentUser = { name, email };
   writeJson(storage.session, state.currentUser);
-
-  if (loginFormEl && typeof loginFormEl.reset === "function") {
-    loginFormEl.reset();
+  if (authFormEl && typeof authFormEl.reset === "function") {
+    authFormEl.reset();
   }
-  showLoginError("");
-  closeModal(loginModalEl);
+  showAuthError("");
   syncEventStateFromUser();
   updateAuthUI();
-
-  if (state.pendingEventId !== null) {
-    const pendingId = state.pendingEventId;
-    state.pendingEventId = null;
-    const pendingEvent = state.events.find((item) => item.id === pendingId);
-    if (pendingEvent && !pendingEvent.isRsvped && pendingEvent.seatsLeft > 0) {
-      toggleRsvp(pendingId);
-      openPasses("passes", pendingId);
-      return;
-    }
-  }
-
   renderEvents();
+  if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+    window.scrollTo(0, 0);
+  }
 }
 
 function handleLogout() {
   state.currentUser = null;
-  state.pendingEventId = null;
   state.focusedPassEventId = null;
+  state.searchQuery = "";
+  state.selectedCategory = "All";
+  if (searchInputEl) {
+    searchInputEl.value = "";
+  }
   if (typeof localStorage !== "undefined") {
     try {
       localStorage.removeItem(storage.session);
@@ -858,8 +1160,19 @@ function handleLogout() {
   }
   closeModal(passesModalEl);
   syncEventStateFromUser();
+  updateActiveFilterButton();
+  setAuthMode("login");
   updateAuthUI();
   renderEvents();
+}
+
+// Wire auth screen controls
+authTabButtons.forEach((btn) => {
+  btn.addEventListener("click", () => setAuthMode(btn.dataset.authMode));
+});
+
+if (authFormEl) {
+  authFormEl.addEventListener("submit", handleAuthSubmit);
 }
 
 // Wire search & filter controls
@@ -876,15 +1189,9 @@ filterButtons.forEach((button) => {
   });
 });
 
-// Wire auth, passes wallet, and history controls
+// Wire header profile & passes hub controls
 if (authBtnEl) {
-  authBtnEl.addEventListener("click", () => {
-    if (state.currentUser) {
-      openPasses("passes");
-    } else {
-      openLogin();
-    }
-  });
+  authBtnEl.addEventListener("click", () => openPasses("profile"));
 }
 
 if (myPassesBtnEl) {
@@ -895,10 +1202,6 @@ if (logoutBtnEl) {
   logoutBtnEl.addEventListener("click", handleLogout);
 }
 
-if (loginFormEl) {
-  loginFormEl.addEventListener("submit", handleLoginSubmit);
-}
-
 walletTabButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
     state.focusedPassEventId = null;
@@ -907,13 +1210,6 @@ walletTabButtons.forEach((btn) => {
 });
 
 if (typeof document.querySelectorAll === "function") {
-  document.querySelectorAll("[data-close-login]").forEach((el) => {
-    el.addEventListener("click", () => {
-      state.pendingEventId = null;
-      closeModal(loginModalEl);
-    });
-  });
-
   document.querySelectorAll("[data-close-passes]").forEach((el) => {
     el.addEventListener("click", () => {
       state.focusedPassEventId = null;
@@ -926,17 +1222,12 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
   window.addEventListener("resize", updateFilterIndicator);
   window.addEventListener("keydown", (event) => {
     const tag = event.target && event.target.tagName;
-    if (event.key === "Escape") {
-      if (loginModalEl && !loginModalEl.hidden) {
-        state.pendingEventId = null;
-        closeModal(loginModalEl);
-      } else if (passesModalEl && !passesModalEl.hidden) {
-        state.focusedPassEventId = null;
-        closeModal(passesModalEl);
-      }
+    if (event.key === "Escape" && passesModalEl && !passesModalEl.hidden) {
+      state.focusedPassEventId = null;
+      closeModal(passesModalEl);
       return;
     }
-    if (event.key === "/" && tag !== "INPUT" && tag !== "TEXTAREA") {
+    if (state.currentUser && event.key === "/" && tag !== "INPUT" && tag !== "TEXTAREA") {
       event.preventDefault();
       if (typeof searchInputEl.focus === "function") {
         searchInputEl.focus();
@@ -945,6 +1236,7 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
   });
 }
 
+setAuthMode(currentAccounts.length === 0 ? "signup" : "login");
 updateAuthUI();
 renderEvents();
 updateFilterIndicator();
